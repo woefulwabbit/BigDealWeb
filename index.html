@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Big Deal Web — Cryptographic Bridge Hand Generator</title>
+  </head>
+  <body>
+    <main class="container">
+      <header class="page-header">
+        <div class="title-row">
+          <h1>Big Deal Web</h1>
+          <span class="badge">Tournament Safe · Blind Mode</span>
+        </div>
+        <p class="subtitle">
+          Cryptographic bridge hand generator (SHA-256 &amp; RIPEMD-160) with
+          WebAssembly double-dummy analysis and vector PDF hand records.
+        </p>
+      </header>
+
+      <div id="crypto-warning" class="alert alert-error hidden" role="alert"></div>
+
+      <form id="deal-form" class="card" novalidate>
+        <section class="form-section">
+          <h2>Event &amp; Tournament Identity</h2>
+          <div class="grid-2">
+            <label class="field">
+              <span class="field-label">Event / Tournament name (PDF header)</span>
+              <input
+                id="event-name"
+                name="eventName"
+                type="text"
+                maxlength="80"
+                placeholder="e.g. Spring Club Championship"
+              />
+            </label>
+
+            <label class="field">
+              <span class="field-label">Session / Round / Section (sub-header)</span>
+              <input
+                id="session-name"
+                name="sessionName"
+                type="text"
+                maxlength="80"
+                placeholder="e.g. Session 1 · Section A"
+              />
+            </label>
+          </div>
+
+          <div class="field mt-sm">
+            <div class="label-row">
+              <span class="field-label">Output filename prefix</span>
+              <button
+                id="reset-prefix"
+                type="button"
+                class="btn-link hidden"
+                title="Auto-generate prefix from Event & Session"
+              >
+                Auto from Event
+              </button>
+            </div>
+            <input
+              id="filename-prefix"
+              name="filenamePrefix"
+              type="text"
+              maxlength="80"
+              autocomplete="off"
+              required
+            />
+          </div>
+        </section>
+
+        <section class="form-section">
+          <div class="section-header">
+            <h2>Board Range</h2>
+            <span id="board-range-pill" class="pill">Boards 1–24</span>
+          </div>
+
+          <div class="grid-2">
+            <label class="field">
+              <span class="field-label">Number of boards (1–100)</span>
+              <input
+                id="num-boards"
+                name="numBoards"
+                type="number"
+                min="1"
+                max="100"
+                step="1"
+                value="24"
+                required
+              />
+            </label>
+
+            <label class="field">
+              <span class="field-label">First board number</span>
+              <input
+                id="first-board"
+                name="firstBoard"
+                type="number"
+                min="1"
+                step="1"
+                value="1"
+                required
+              />
+            </label>
+          </div>
+
+          <div id="range-warning" class="alert alert-warn hidden" role="alert"></div>
+        </section>
+
+        <section class="form-section">
+          <h2>Output Formats</h2>
+          <div class="format-grid">
+            <label class="checkbox-card">
+              <input type="checkbox" name="format" value="dup" checked />
+              <span class="checkbox-title">DUP <span class="ext">.dup</span></span>
+              <span class="checkbox-desc">Duplimate binary</span>
+            </label>
+
+            <label class="checkbox-card">
+              <input type="checkbox" name="format" value="dlm" />
+              <span class="checkbox-title">DLM <span class="ext">.dlm</span></span>
+              <span class="checkbox-desc">New Duplimate ASCII</span>
+            </label>
+
+            <label class="checkbox-card">
+              <input type="checkbox" name="format" value="pbn" checked />
+              <span class="checkbox-title">PBN <span class="ext">.pbn</span></span>
+              <span class="checkbox-desc">Portable Bridge Notation</span>
+            </label>
+
+            <label class="checkbox-card">
+              <input type="checkbox" name="format" value="pdf" checked />
+              <span class="checkbox-title">PDF <span class="ext">.pdf</span></span>
+              <span class="checkbox-desc">Hand records + DDS</span>
+            </label>
+          </div>
+
+          <div class="toggles-stack">
+            <label class="inline-toggle" id="blind-toggle-wrap">
+              <input id="blind-duplimate" type="checkbox" />
+              <span>
+                <strong>Sealed / Blind Duplimate</strong>
+                <span class="muted">
+                  — hide hand display on the Duplimate machine (<code>dupblind</code> / <code>dlmblind</code>)
+                </span>
+              </span>
+            </label>
+
+            <label class="inline-toggle" id="pbn-dd-toggle-wrap">
+              <input id="pbn-include-dd" type="checkbox" />
+              <span>
+                <strong>Include Double-Dummy analysis in PBN</strong>
+                <span class="muted">
+                  — add <code>[OptimumScore]</code> &amp; <code>[OptimumResultTable]</code> tags
+                </span>
+              </span>
+            </label>
+          </div>
+
+          <div id="format-warning" class="alert alert-error hidden" role="alert"></div>
+        </section>
+
+        <section id="pdf-layout-section" class="form-section">
+          <div class="section-header">
+            <h2>PDF Hand Record Layout (Portrait)</h2>
+            <span id="pdf-layout-pill" class="pill">2 pages · 3×4 grid · A4</span>
+          </div>
+
+          <div class="grid-2">
+            <label class="field">
+              <span class="field-label">Paper size</span>
+              <select id="pdf-paper" name="pdfPaper">
+                <option value="a4" selected>A4 (Portrait)</option>
+                <option value="letter">US Letter (Portrait)</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span class="field-label">Target pages</span>
+              <select id="pdf-pages" name="pdfPages">
+                <option value="auto" selected>Auto (recommended)</option>
+                <option value="1">1 page</option>
+                <option value="2">2 pages</option>
+                <option value="3">3 pages</option>
+                <option value="4">4 pages</option>
+              </select>
+            </label>
+          </div>
+
+          <label class="inline-toggle">
+            <input id="pdf-manual-toggle" type="checkbox" />
+            <span>
+              <strong>Manual grid override</strong>
+              <span class="muted">— specify columns (2–4) and rows (1–7)</span>
+            </span>
+          </label>
+
+          <div id="pdf-manual-grid" class="grid-2 mt-sm hidden">
+            <label class="field">
+              <span class="field-label">Columns (2–4)</span>
+              <input
+                id="pdf-cols"
+                type="number"
+                min="2"
+                max="4"
+                step="1"
+                value="3"
+              />
+            </label>
+            <label class="field">
+              <span class="field-label">Rows (1–7)</span>
+              <input
+                id="pdf-rows"
+                type="number"
+                min="1"
+                max="7"
+                step="1"
+                value="4"
+              />
+            </label>
+          </div>
+
+          <div id="pdf-layout-warning" class="alert alert-warn hidden" role="alert"></div>
+        </section>
+
+        <section class="form-section">
+          <h2>Hash Algorithm</h2>
+          <fieldset class="radio-group">
+            <legend class="sr-only">Hash algorithm</legend>
+            <label class="radio-option">
+              <input type="radio" name="hashAlgo" value="sha256" checked />
+              <span>
+                <strong>SHA-256</strong>
+                <span class="muted">256-bit Web Crypto (Default)</span>
+              </span>
+            </label>
+            <label class="radio-option">
+              <input type="radio" name="hashAlgo" value="rmd160" />
+              <span>
+                <strong>RIPEMD-160</strong>
+                <span class="muted">160-bit original Big Deal 2.0</span>
+              </span>
+            </label>
+          </fieldset>
+        </section>
+
+        <div id="active-deal-status" class="deal-status-bar hidden" role="status">
+          <span id="active-deal-text"></span>
+          <span id="active-deal-stale" class="stale-note hidden"></span>
+        </div>
+
+        <div id="progress-box" class="progress-box hidden" aria-live="polite">
+          <div class="progress-row">
+            <span id="progress-label">Solving double-dummy tables…</span>
+            <span id="progress-count" class="muted small">0 / 0</span>
+          </div>
+          <progress id="progress-bar" max="100" value="0"></progress>
+        </div>
+
+        <div class="actions">
+          <button id="deal-btn" type="submit" class="btn-secondary">
+            Deal Boards
+          </button>
+          <button id="download-btn" type="button" class="btn-primary" disabled>
+            Download
+          </button>
+          <span class="muted small">
+            Deal once, then adjust formats or PDF layout and download as many times as needed.
+          </span>
+        </div>
+      </form>
+
+      <div id="result-banner" class="alert alert-success hidden" role="status"></div>
+
+      <footer class="page-footer">
+        <p>
+          <strong>Tournament safety:</strong> Dealt hands are never rendered on
+          screen and random seeds cannot be manually supplied. Event &amp;
+          Session names are combined into the hash identity so different
+          sessions never collide.
+        </p>
+      </footer>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

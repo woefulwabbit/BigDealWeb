@@ -1,0 +1,24 @@
+{
+  "name": "bigdeal-web",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5",
+    "vitest": "^2.1.8"
+  },
+  "dependencies": {
+    "@noble/hashes": "^2.4.0",
+    "bridge-dds": "^1.4.0",
+    "pdf-lib": "^1.17.1"
+  }
+}
